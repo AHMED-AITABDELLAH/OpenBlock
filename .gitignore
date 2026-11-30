@@ -1,0 +1,39 @@
+skills/
+node_modules/
+
+# Build output
+build*/
+install/
+
+# Local toolchain & downloaded sysroot (dev sandbox only, not part of the repo)
+.qt/
+3rdparty/
+
+# Qt / CMake artifacts
+*.user
+CMakeLists.txt.user*
+compile_commands.json
+.cache/
+
+# Data dirs created by test/dev runs
+data/
+run/
+*.log
+
+# Python (tooling only)
+__pycache__/
+.venv/
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Crash dumps
+/core
+*.core
+
+# binary test fixtures are mirrored as .b64; keep real binaries local-only
