@@ -1,0 +1,22 @@
+{
+ "minecraft": {
+  "version": "1.20.4",
+  "modLoaders": [
+   {
+    "id": "forge-49.0.30",
+    "primary": true
+   }
+  ]
+ },
+ "manifestType": "minecraftModpack",
+ "manifestVersion": 1,
+ "name": "Synthetic CF Pack",
+ "files": [
+  {
+   "projectID": 306612,
+   "fileID": 456,
+   "required": true
+  }
+ ],
+ "overrides": "overrides"
+}

@@ -1,0 +1,26 @@
+{
+ "formatVersion": 1,
+ "game": "minecraft",
+ "name": "Synthetic Fabric Pack",
+ "versionId": "1.0.0",
+ "dependencies": {
+  "minecraft": "1.20.4",
+  "fabric-loader": "0.15.6"
+ },
+ "files": [
+  {
+   "path": "mods/sodium.jar",
+   "hashes": {
+    "sha1": "deadbeef00000000000000000000000000000000"
+   },
+   "env": {
+    "client": "required",
+    "server": "unsupported"
+   },
+   "downloads": [
+    "https://cdn.example.com/sodium.jar"
+   ],
+   "fileSize": 123
+  }
+ ]
+}
