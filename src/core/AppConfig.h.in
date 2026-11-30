@@ -1,0 +1,19 @@
+// Generated application configuration — single source of renamable identity.
+#pragma once
+
+#define OPENBLOCK_APP_NAME "@OPENBLOCK_APP_NAME@"
+#define OPENBLOCK_BINARY_NAME "@OPENBLOCK_BINARY_NAME@"
+#define OPENBLOCK_VERSION "@PROJECT_VERSION@"
+#define OPENBLOCK_VERSION_MAJOR @PROJECT_VERSION_MAJOR@
+#define OPENBLOCK_VERSION_MINOR @PROJECT_VERSION_MINOR@
+#define OPENBLOCK_UPDATES_REPO "@OPENBLOCK_UPDATES_REPO@"
+
+// Setting schema version — bump when Settings migrations are added.
+#define OPENBLOCK_SETTINGS_SCHEMA_VERSION 2
+
+namespace OpenBlock {
+inline const char* appName() { return OPENBLOCK_APP_NAME; }
+inline const char* appVersion() { return OPENBLOCK_VERSION; }
+inline const char* updatesRepo() { return OPENBLOCK_UPDATES_REPO; }
+constexpr int SettingsSchemaVersion = OPENBLOCK_SETTINGS_SCHEMA_VERSION;
+}  // namespace OpenBlock
