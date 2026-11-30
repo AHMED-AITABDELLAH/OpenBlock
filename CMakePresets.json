@@ -1,0 +1,65 @@
+{
+    "version": 6,
+    "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
+    "configurePresets": [
+        {
+            "name": "linux-dev",
+            "displayName": "Linux dev (local Qt via aqt)",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/linux-dev",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+                "CMAKE_PREFIX_PATH": "$env{OPENBLOCK_QT_DIR}",
+                "OPENBLOCK_BUILD_TESTS": "ON"
+            },
+            "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" }
+        },
+        {
+            "name": "linux-ci",
+            "displayName": "Linux CI (distro Qt)",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/linux-ci",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+                "OPENBLOCK_BUILD_TESTS": "ON"
+            },
+            "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" }
+        },
+        {
+            "name": "windows-ci",
+            "displayName": "Windows CI",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/windows-ci",
+            "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo", "OPENBLOCK_BUILD_TESTS": "ON" },
+            "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+        },
+        {
+            "name": "macos-ci",
+            "displayName": "macOS CI",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/macos-ci",
+            "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo", "OPENBLOCK_BUILD_TESTS": "ON" },
+            "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" }
+        }
+    ],
+    "buildPresets": [
+        { "name": "linux-dev", "configurePreset": "linux-dev" },
+        { "name": "linux-ci", "configurePreset": "linux-ci" },
+        { "name": "windows-ci", "configurePreset": "windows-ci" },
+        { "name": "macos-ci", "configurePreset": "macos-ci" }
+    ],
+    "testPresets": [
+        {
+            "name": "linux-dev",
+            "configurePreset": "linux-dev",
+            "environment": { "QT_QPA_PLATFORM": "offscreen" },
+            "output": { "outputOnFailure": true }
+        },
+        {
+            "name": "linux-ci",
+            "configurePreset": "linux-ci",
+            "environment": { "QT_QPA_PLATFORM": "offscreen" },
+            "output": { "outputOnFailure": true }
+        }
+    ]
+}
