@@ -49,14 +49,14 @@ src/nbt/         NBT reader/writer (worlds, servers.dat)
 src/crash/       crash analyzer with suggestions
 src/skin/        local Yggdrasil skin server (offline skins via authlib-injector)
 src/ui/          Qt Widgets: main window, console, dialogs, themes, i18n
-tests/           22 Qt Test suites (see docs/FEATURE_MATRIX.md)
+tests/           24 Qt Test suites (see docs/FEATURE_AUDIT.md)
 ```
 
 ## Milestones
 
-See `docs/FEATURE_MATRIX.md` for the feature → code/test mapping and
-`docs/STATUS.md` for the verified-state report. Git history follows the
-M0–M14 milestone plan with conventional commits.
+See `docs/FEATURE_AUDIT.md` for the feature → code/test/gap mapping and
+`STATUS.md` (repo root) for the verified-state report. Git history follows
+the M0–M14 milestone plan with conventional commits.
 
 ## License
 

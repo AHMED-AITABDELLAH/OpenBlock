@@ -51,8 +51,13 @@ bool downloadFile(const QString& url, const QString& dest, QString* error,
 }
 
 /// Download a maven library into the shared store (Forge installer libraries).
+/// Repo order mirrors the official installer: the profile "url" (defaulting to
+/// libraries.minecraft.net), then maven.minecraftforge.net, then Maven Central
+/// (fastcsv/javaxdelta/lzma-java live there, not on either of the others), and
+/// finally the installer jar's embedded maven/ folder.
 bool downloadLibrary(const QJsonObject& libJson, const QString& librariesDir,
-                     const QString& osName, QString* error) {
+                     const QString& osName, QString* error,
+                     const QString& installerPath = {}) {
     const QString name = Json::getString(libJson, "name");
     const Library lib = [&] {
         Library l;
@@ -62,20 +67,39 @@ bool downloadLibrary(const QJsonObject& libJson, const QString& librariesDir,
     }();
     if (!lib.coords.isValid()) return false;
     QString url = Json::getString(libJson, "url");
-    if (url.isEmpty()) url = QStringLiteral("https://libraries.minecraft.net/");
-    if (!url.endsWith(u'/')) url += u'/';
+    if (!url.isEmpty() && !url.endsWith(u'/')) url += u'/';
     const QString rel = lib.coords.path();
     const QString dest = librariesDir + u'/' + rel;
     if (FS::isFile(dest)) return true;
-    // Mirror candidates: the Forge maven mirrors libraries.minecraft.net for
-    // third-party toolchain jars (lzma-java, binarypatcher deps, ...).
-    const QString forgeMirror = QStringLiteral(
-        "https://maven.minecraftforge.net/");
     const QString mojangBase = QStringLiteral("https://libraries.minecraft.net/");
-    QStringList mirrors;
-    if (url.startsWith(mojangBase)) mirrors << forgeMirror + rel;
-    else mirrors << mojangBase + rel;
-    if (!downloadFile(url + rel, dest, error, 180000, mirrors)) return false;
+    const QString forgeMaven = QStringLiteral("https://maven.minecraftforge.net/");
+    const QString central = QStringLiteral("https://repo1.maven.org/maven2/");
+    QStringList candidates;
+    if (!url.isEmpty()) candidates << url + rel;
+    candidates << mojangBase + rel << forgeMaven + rel << central + rel;
+    candidates.removeDuplicates();
+    QString lastErr;
+    bool fetched = false;
+    for (const QString& candidate : candidates) {
+        QString dlErr;
+        if (downloadFile(candidate, dest, &dlErr, 180000)) {
+            fetched = true;
+            break;
+        }
+        lastErr = dlErr;
+    }
+    // Last resort: installers embed their toolchain under maven/<rel>.
+    if (!fetched && !installerPath.isEmpty() && FS::isFile(installerPath)) {
+        bool zipOk = false;
+        const QByteArray embedded =
+            FS::readZipEntry(installerPath, QStringLiteral("maven/") + rel, &zipOk);
+        if (zipOk && !embedded.isEmpty())
+            fetched = FS::atomicWrite(dest, embedded, &lastErr);
+    }
+    if (!fetched) {
+        if (error) *error = QStringLiteral("Cannot fetch %1: %2").arg(name, lastErr);
+        return false;
+    }
     // Checksums from "checksums"/"checksumsSha1" if present.
     const QString sha1 = Json::getString(libJson, "checksumsSha1");
     if (!sha1.isEmpty() && !FS::verifyHash(dest, sha1)) {
@@ -130,6 +154,15 @@ QString ForgeInstaller::substituteData(const QString& arg, const QJsonObject& da
                 options.cacheDir + QStringLiteral("/forge-installer.jar"));
     // Token resolution through the data map string values.
     Q_UNUSED(data);
+    // Official installer rule for the bracket artifact syntax "[g:a:v[:c][@ext]]"
+    // appearing directly in a processor argument (e.g. ConsoleTool MCP_DATA
+    // --input [de.oceanlabs.mcp:mcp_config:...@zip]): resolve to the library
+    // store path. Data-map values were resolved above; args come through here.
+    if (out.startsWith(u'[') && out.endsWith(u']')) {
+        const Minecraft::MavenKoordinate coords =
+            Minecraft::MavenKoordinate::fromString(out.mid(1, out.size() - 2));
+        if (coords.isValid()) return options.librariesDir + u'/' + coords.path();
+    }
     return out;
 }
 
@@ -231,6 +264,28 @@ ForgeInstaller::Result ForgeInstaller::runProcessors(const QJsonObject& installP
                                 .arg(jarCoord);
             return Result::ProcessorFailed;
         }
+        // Official installer idempotency: a processor whose declared outputs
+        // already exist and hash-verify is skipped entirely (re-runnable
+        // installs; the *_SHA entries in the data map are the expected hashes).
+        const QJsonObject outputs = Json::getObject(proc, "outputs");
+        if (!outputs.isEmpty()) {
+            bool allVerify = true;
+            for (auto it = outputs.begin(); it != outputs.end(); ++it) {
+                const QString path = substituteData(it.key(), QJsonObject(), options, data);
+                const QString expected =
+                    substituteData(it.value().toString(), QJsonObject(), options, data);
+                if (!FS::isFile(path) ||
+                    (!expected.isEmpty() && !FS::verifyHash(path, expected))) {
+                    allVerify = false;
+                    break;
+                }
+            }
+            if (allVerify) {
+                OBLOG_INFO("forge", QStringLiteral("processor %1: outputs verified, skipping")
+                                       .arg(main));
+                continue;
+            }
+        }
         cmd << QStringLiteral("-cp") << cp.join(QStringLiteral(":")) << main;
         cmd << args;
         OBLOG_INFO("forge", QStringLiteral("processor: %1").arg(main));
@@ -252,11 +307,14 @@ ForgeInstaller::Result ForgeInstaller::runProcessors(const QJsonObject& installP
                                 .arg(QString::fromUtf8(java.readAllStandardError().left(2000)));
             return Result::ProcessorFailed;
         }
-        // Verify outputs when specified: {"<path>": "<sha1>"}.
-        const QJsonObject outputs = Json::getObject(proc, "outputs");
+        // Verify outputs when specified: {"<path-token>": "<hash-token>"} —
+        // BOTH sides go through substituteData: the key resolves to a real
+        // path, and the value ("{MAPPINGS_SHA}") resolves to the hex hash
+        // stored in the profile's data map.
         for (auto it = outputs.begin(); it != outputs.end(); ++it) {
             const QString path = substituteData(it.key(), QJsonObject(), options, data);
-            const QString expected = it.value().toString();
+            const QString expected =
+                substituteData(it.value().toString(), QJsonObject(), options, data);
             if (!FS::isFile(path)) {
                 if (errorOut) *errorOut = QStringLiteral("Processor output missing: %1").arg(path);
                 return Result::VerificationFailed;
@@ -324,7 +382,7 @@ ForgeInstaller::Result ForgeInstaller::install(const Options& options, QByteArra
         QString libErr;
         const QString libName = lv.toObject().value(u"name").toString();
         if (!downloadLibrary(lv.toObject(), options.librariesDir, QStringLiteral("linux"),
-                             &libErr)) {
+                             &libErr, installerPath)) {
             if (!dataArtifactNames.contains(libName)) {
                 if (errorOut) *errorOut = libErr;
                 return Result::DownloadFailed;
@@ -341,7 +399,7 @@ ForgeInstaller::Result ForgeInstaller::install(const Options& options, QByteArra
             QString libErr;
             const QString libName = lv.toObject().value(u"name").toString();
             if (!downloadLibrary(lv.toObject(), options.librariesDir, QStringLiteral("linux"),
-                                 &libErr)) {
+                                 &libErr, installerPath)) {
                 if (!dataArtifactNames.contains(libName)) {
                     if (errorOut) *errorOut = libErr;
                     return Result::DownloadFailed;

@@ -20,6 +20,16 @@ MavenKoordinate MavenKoordinate::fromString(const QString& serialized) {
         k.extension = u'.' + k.version.mid(at + 1);
         k.version = k.version.left(at);
     }
+    // The classifier carries the same "@ext" form in Forge install profiles
+    // (e.g. "...:mcp_config:1.20.4-...:mappings@tsrg") — parse it identically
+    // so path() yields "...-mappings.tsrg", not "...-mappings@tsrg.jar".
+    if (!k.classifier.isEmpty()) {
+        const int cat = int(k.classifier.indexOf(u'@'));
+        if (cat > 0) {
+            k.extension = u'.' + k.classifier.mid(cat + 1);
+            k.classifier = k.classifier.left(cat);
+        }
+    }
     return k;
 }
 

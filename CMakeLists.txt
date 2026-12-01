@@ -128,3 +128,20 @@ endif()
 # Install rules (used by packaging)
 include(GNUInstallDirs)
 install(TARGETS ${OPENBLOCK_BINARY_NAME} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+
+# ---------------------------------------------------------------------------
+# Acceptance smoke executables — network-enabled end-to-end runs against real
+# Mojang/Forge/Fabric endpoints. Built with the tests; run manually (they are
+# NOT registered with ctest by default — see docs/KNOWN_LIMITS.md):
+#   ./build/<preset>/offline-launch-smoke | fabric-launch-smoke | forge-launch-smoke
+# ---------------------------------------------------------------------------
+if(OPENBLOCK_BUILD_TESTS)
+    foreach(_smoke offline-launch-smoke fabric-launch-smoke forge-launch-smoke)
+        if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/scripts/${_smoke}.cpp)
+            add_executable(${_smoke} scripts/${_smoke}.cpp)
+            target_link_libraries(${_smoke} PRIVATE openblock_core openblock_minecraft
+                                  openblock_launch Qt6::Widgets)
+            target_compile_definitions(${_smoke} PRIVATE OPENBLOCK_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+        endif()
+    endforeach()
+endif()

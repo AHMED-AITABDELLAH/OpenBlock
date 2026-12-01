@@ -49,6 +49,7 @@ add_ob_test(VersionFileTest minecraft/VersionFileTest.cpp)
 add_ob_test(ProfileTest minecraft/ProfileTest.cpp)
 add_ob_test(ManifestTest minecraft/ManifestTest.cpp)
 add_ob_test(AssetsTest minecraft/AssetsTest.cpp)
+add_ob_test(InstanceListTest minecraft/InstanceListTest.cpp)
 add_ob_test(GameDownloaderTest minecraft/GameDownloaderTest.cpp)  # real downloads
 
 # ---- accounts / java / launch ----
