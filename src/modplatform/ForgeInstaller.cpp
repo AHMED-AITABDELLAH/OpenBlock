@@ -24,10 +24,18 @@ namespace {
 
 bool downloadFile(const QString& url, const QString& dest, QString* error,
                   qint64 timeoutMs = 180000,
-                  const QStringList& mirrorUrls = {}) {
+                  const QStringList& mirrorUrls = {},
+                  const QString& expectedSha1 = {}) {
     if (FS::isFile(dest)) return true;
     Net::RequestSpec spec;
     spec.url = QUrl(url);
+    // Verify the artifact when the metadata pins a SHA1: a repo that serves a
+    // 200 with a WRONG-BUILD artifact (libraries.minecraft.net has done this
+    // for mcp_config) must be rejected so the next candidate is tried.
+    if (!expectedSha1.isEmpty()) {
+        spec.hashMode = Net::HashMode::Sha1;
+        spec.expectedHash = expectedSha1.toLower();
+    }
     // libraries.minecraft.net no longer hosts third-party (Forge toolchain)
     // artifacts — try the Forge maven mirror for those before giving up.
     for (const QString& m : mirrorUrls) {
@@ -71,6 +79,10 @@ bool downloadLibrary(const QJsonObject& libJson, const QString& librariesDir,
     const QString rel = lib.coords.path();
     const QString dest = librariesDir + u'/' + rel;
     if (FS::isFile(dest)) return true;
+    const QString expectedSha1 =
+        Json::getString(Json::getObject(Json::getObject(libJson, "downloads"),
+                                        "artifact"),
+                        "sha1").toLower();
     const QString mojangBase = QStringLiteral("https://libraries.minecraft.net/");
     const QString forgeMaven = QStringLiteral("https://maven.minecraftforge.net/");
     const QString central = QStringLiteral("https://repo1.maven.org/maven2/");
@@ -82,7 +94,7 @@ bool downloadLibrary(const QJsonObject& libJson, const QString& librariesDir,
     bool fetched = false;
     for (const QString& candidate : candidates) {
         QString dlErr;
-        if (downloadFile(candidate, dest, &dlErr, 180000)) {
+        if (downloadFile(candidate, dest, &dlErr, 180000, {}, expectedSha1)) {
             fetched = true;
             break;
         }
@@ -313,8 +325,17 @@ ForgeInstaller::Result ForgeInstaller::runProcessors(const QJsonObject& installP
         // stored in the profile's data map.
         for (auto it = outputs.begin(); it != outputs.end(); ++it) {
             const QString path = substituteData(it.key(), QJsonObject(), options, data);
-            const QString expected =
+            QString expected =
                 substituteData(it.value().toString(), QJsonObject(), options, data);
+            // The official profile wraps SHA pins in literal quotes
+            // ("'a9852bd9…'") — strip them (plus whitespace) or the comparison
+            // can never succeed even for a byte-perfect output.
+            expected = expected.trimmed();
+            while (expected.length() >= 2 &&
+                   ((expected.startsWith(u'\'') && expected.endsWith(u'\'')) ||
+                    (expected.startsWith(u'"') && expected.endsWith(u'"')))) {
+                expected = expected.mid(1, expected.length() - 2).trimmed();
+            }
             if (!FS::isFile(path)) {
                 if (errorOut) *errorOut = QStringLiteral("Processor output missing: %1").arg(path);
                 return Result::VerificationFailed;
