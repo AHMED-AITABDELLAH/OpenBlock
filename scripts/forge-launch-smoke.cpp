@@ -44,7 +44,17 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
 
     const QString dataDir = QStringLiteral("/tmp/ob-forge-smoke");
-    FS::removeDirectoryRecursive(dataDir);
+    // Default: full wipe — a clean acceptance run from scratch.
+    // OPENBLOCK_SMOKE_KEEP=1 resumes: keeps the shared caches (assets, libraries,
+    // client jar) so the expensive downloads survive across runs; the instance
+    // and tmp dirs are still wiped, so every run re-verifies all SHA-1s and
+    // re-extracts the installer (download-skip logic applies everywhere).
+    if (qEnvironmentVariableIsEmpty("OPENBLOCK_SMOKE_KEEP")) {
+        FS::removeDirectoryRecursive(dataDir);
+    } else {
+        FS::removeDirectoryRecursive(dataDir + QStringLiteral("/instances"));
+        FS::removeDirectoryRecursive(dataDir + QStringLiteral("/tmp"));
+    }
     Paths::initialize(dataDir);
     LogStore::instance().setLogFile(Paths::logFile());
 
@@ -119,8 +129,14 @@ int main(int argc, char** argv) {
     }
     printf("[smoke] merged mainClass: %s (libraries: %d)\n",
            qPrintable(profile->mainClass), int(profile->libraries.size()));
-    if (profile->mainClass != QStringLiteral("cpw.mods.bootstraplauncher.BootstrapLauncher")) {
-        fprintf(stderr, "expected BootstrapLauncher main class\n");
+    // Real mainClass across Forge eras: cpw.mods.bootstraplauncher.BootstrapLauncher
+    // (1.17–1.20.1) or net.minecraftforge.bootstrap.ForgeBootstrap (1.20.2+/49.x,
+    // as pinned by the real 49.2.13 version.json this smoke processes).
+    const bool mainOk =
+        profile->mainClass == QStringLiteral("cpw.mods.bootstraplauncher.BootstrapLauncher") ||
+        profile->mainClass == QStringLiteral("net.minecraftforge.bootstrap.ForgeBootstrap");
+    if (!mainOk) {
+        fprintf(stderr, "unexpected forge main class: %s\n", qPrintable(profile->mainClass));
         return 3;
     }
     if (runTaskBlocking(Minecraft::GameDownloader::task(*profile, ctx, nullptr, 12).get()) != 0)
