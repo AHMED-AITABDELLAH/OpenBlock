@@ -6,17 +6,30 @@ set(OPENBLOCK_FIXTURES_DIR "${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 # Binary fixtures are stored next to their real files as <name>.b64 (the git
 # mirror is text-only). Decode at configure time when the binary is absent —
 # e.g. on a fresh CI checkout. No-op when binaries already exist locally.
+# .gz.b64 variants are gzip-compressed first (large fixtures) — detected and
+# inflated via the gzip magic bytes after base64 decoding.
 foreach(_f nbt/reference.nbt nbt/reference.nbt.gz nbt/servers.dat
-           packs/technic/mods/technic-mod.jar)
+           packs/technic/mods/technic-mod.jar
+           versionjson/manifest_v2.json
+           versionjson/1.7.10.json versionjson/1.12.2.json
+           versionjson/1.16.5.json versionjson/1.20.4.json
+           versionjson/1.20.6.json)
     set(_bin "${OPENBLOCK_FIXTURES_DIR}/${_f}")
-    if(NOT EXISTS "${_bin}" AND EXISTS "${_bin}.b64")
+    if(NOT EXISTS "${_bin}")
+        if(EXISTS "${_bin}.b64")
+            set(_src "${_bin}.b64")
+        elseif(EXISTS "${_bin}.gz.b64")
+            set(_src "${_bin}.gz.b64")
+        else()
+            continue()
+        endif()
         find_program(OPENBLOCK_PYTHON3 python3)
         if(NOT OPENBLOCK_PYTHON3)
             message(FATAL_ERROR "python3 needed to decode binary test fixtures")
         endif()
         execute_process(COMMAND "${OPENBLOCK_PYTHON3}" -c
-            "import base64,sys;open(sys.argv[1],'wb').write(base64.b64decode(open(sys.argv[2],'rb').read()))"
-            "${_bin}" "${_bin}.b64"
+            "import base64,sys;d=base64.b64decode(open(sys.argv[1],'rb').read())\nif d[:2]==b'\\x1f\\x8b':\n    import gzip;d=gzip.decompress(d)\nopen(sys.argv[0],'wb').write(d)"
+            "${_bin}" "${_src}"
             RESULT_VARIABLE _rv)
         if(NOT _rv EQUAL 0)
             message(FATAL_ERROR "Failed to decode fixture ${_f}")
