@@ -1,8 +1,9 @@
 # FEATURE_AUDIT.md — verified feature inventory
 
-Audit date: 2026-11-30 · Method: fresh sandbox → `scripts/env-restore.sh` →
-`cmake --build build/linux-dev -j$(nproc)` (160/160 targets) →
-`QT_QPA_PLATFORM=offscreen ctest --test-dir build/linux-dev` (**24/24 suites passed**, 116.6 s).
+Audit date: 2026-12-04 (refresh of the 2026-11-30 baseline) · Method: fresh sandbox →
+`scripts/env-restore.sh` → `ENV_RESTORE_OK` →
+`cmake --build build/linux-dev -j$(nproc)` (**176/176** build steps, zero errors) →
+`QT_QPA_PLATFORM=offscreen ctest --test-dir build/linux-dev` (**25/25 suites passed**, 114.7 s).
 Every row's "Verified here" means: **this session** (unit suite) / "prev" = verified in a
 previous session with saved evidence, **not re-run now** / "never" = no runtime evidence exists.
 Gaps feed Phases 1–8 of the finishing plan.
@@ -10,7 +11,7 @@ Gaps feed Phases 1–8 of the finishing plan.
 ## 1. Instances
 | Feature | Implemented (file) | Test | Verified here | Gap |
 |---|---|---|---|---|
-| Instance list create/delete/groups | `src/minecraft/InstanceList.cpp`, `Instance.cpp` | OfflineHardeningTest | partial | no dedicated InstanceListTest |
+| Instance list create/delete/groups | `src/minecraft/InstanceList.cpp`, `Instance.cpp` | InstanceListTest, OfflineHardeningTest | yes (unit) | — |
 | New-instance dialog (Custom/Import/Modrinth/Technic) | `src/ui/NewInstanceDialog.cpp` | — | never | CurseForge/FTB/ATLauncher pages (Phase 4) |
 | Copy / export instance | `src/modplatform/PackExport.cpp` | ContentTest | yes (unit) | desktop shortcut export |
 
@@ -27,7 +28,7 @@ Gaps feed Phases 1–8 of the finishing plan.
 | Feature | Implemented (file) | Test | Verified here | Gap |
 |---|---|---|---|---|
 | Fabric install + launch (1.20.4 + Sodium) | `src/modplatform/LoaderMeta.cpp` | LoaderTest | unit yes; launch prev | smoke re-run (Phase 1) |
-| Forge modern installer (processors) | `src/modplatform/ForgeInstaller.cpp` | LoaderTest (partial) | partial — E2E stalled at 4/9 processors (prev) | Phase 1.1: repo-path fallback + outputs hashes |
+| Forge modern installer (processors) | `src/modplatform/ForgeInstaller.cpp` | forge-launch-smoke + LoaderTest | E2E PASS 9/9 processors (prev 2026-12-01, saved proof `download/proof/forge-smoke-v4-keylines.txt`) | re-run next session |
 | Forge legacy installer (1.12.2 `versionInfo`) | not implemented | — | never | Phase 1.2 |
 | Forge 1.16.5 / 1.18.2 install check | not run | — | never | Phase 1.3 |
 | NeoForge (old + new naming) | `LoaderMeta.cpp` partial | — | never | Phase 1.4 |
